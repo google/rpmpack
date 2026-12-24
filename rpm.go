@@ -576,8 +576,13 @@ func (r *RPM) writeFile(f RPMFile) error {
 }
 
 func (r *RPM) writePayload(f RPMFile, links int) error {
+	// Match rpmbuild's ./ prefix in the payload only, preserving the RPM index.
+	name := f.Name
+	if path.IsAbs(name) {
+		name = "." + name
+	}
 	hdr := &cpio.Header{
-		Name:  f.Name,
+		Name:  name,
 		Mode:  cpio.FileMode(f.Mode),
 		Size:  int64(len(f.Body)),
 		Links: links,
