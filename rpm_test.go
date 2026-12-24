@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/cavaliergopher/cpio"
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/klauspost/compress/zstd"
@@ -198,5 +199,34 @@ func TestMinimalSpec(t *testing.T) {
 	var b bytes.Buffer
 	if err := r.Write(&b); err != nil {
 		t.Errorf("Write returned error %v", err)
+	}
+}
+
+func TestPayloadFileNames(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"/usr/bin/hello", "./usr/bin/hello"},
+		{"./usr/bin/hello", "./usr/bin/hello"},
+		{"usr/bin/hello", "usr/bin/hello"},
+	} {
+		r, err := NewRPM(RPMMetaData{Compressor: "gzip"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.AddFile(RPMFile{Name: tc.name, Body: []byte("hello"), Mode: 0644})
+		if err := r.Write(io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		z, err := gzip.NewReader(r.payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, err := cpio.NewReader(z).Next()
+		z.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if h.Name != tc.want {
+			t.Errorf("payload name for %q = %q, want %q", tc.name, h.Name, tc.want)
+		}
 	}
 }

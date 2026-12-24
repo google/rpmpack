@@ -42,6 +42,7 @@ go_test(
     ],
     embed = [":rpmpack"],
     deps = [
+        "@com_github_cavaliergopher_cpio//:cpio",
         "@com_github_google_go_cmp//cmp",
         "@com_github_klauspost_compress//zstd",
         "@com_github_klauspost_pgzip//:pgzip",
