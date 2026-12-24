@@ -249,6 +249,9 @@ func (r *RPM) Write(w io.Writer) error {
 	if r.closed {
 		return ErrWriteAfterClose
 	}
+	// Building the payload consumes the archive even if writing to w fails.
+	r.closed = true
+
 	// Add all of the files, sorted alphabetically.
 	fnames := []string{}
 	for fn := range r.files {

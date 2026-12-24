@@ -2,6 +2,7 @@ package rpmpack
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"reflect"
 	"testing"
@@ -13,6 +14,42 @@ import (
 	"github.com/ulikunitz/xz"
 	"github.com/ulikunitz/xz/lzma"
 )
+
+func TestWriteAfterClose(t *testing.T) {
+	reader, writer := io.Pipe()
+	reader.Close()
+	defer writer.Close()
+	for _, tc := range []struct {
+		name     string
+		withFile bool
+		dst      io.Writer
+		wantErr  error
+	}{
+		{"empty package", false, io.Discard, nil},
+		{"with file", true, io.Discard, nil},
+		{"failed destination", false, writer, io.ErrClosedPipe},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, err := NewRPM(RPMMetaData{Name: "demo", Version: "1"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.withFile {
+				r.AddFile(RPMFile{Name: "/example", Mode: 0644, Body: []byte("abc")})
+			}
+			if err := r.Write(tc.dst); !errors.Is(err, tc.wantErr) {
+				t.Fatalf("unexpected first write result: %v", err)
+			}
+			var second bytes.Buffer
+			if err := r.Write(&second); err != ErrWriteAfterClose {
+				t.Errorf("second Write returned %v, want %v", err, ErrWriteAfterClose)
+			}
+			if second.Len() != 0 {
+				t.Errorf("second Write emitted %d bytes", second.Len())
+			}
+		})
+	}
+}
 
 func TestFileOwner(t *testing.T) {
 	r, err := NewRPM(RPMMetaData{})
